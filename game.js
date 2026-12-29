@@ -18,10 +18,44 @@
   window.addEventListener('resize', resizeCanvas);
   resizeCanvas();
 
+  // UI Elements
+  const homeScreen = document.getElementById('homeScreen');
+  const startBtn = document.getElementById('startBtn');
+  const instructionsBtn = document.getElementById('instructionsBtn');
+  const instructionsPanel = document.getElementById('instructionsPanel');
+  const soundBtn = document.getElementById('soundBtn');
+  const levelBtns = document.querySelectorAll('.level-btn');
+
+  // Sound synthesis (Web Audio API)
+  let soundEnabled = true;
+  let audioCtx = null;
+
+  function playTone(freq, duration, type = 'sine', gainVal = 0.08) {
+    if (!soundEnabled) return;
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      audioCtx = new AudioContext();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  }
+
   // Game state
   const keys = new Set();
   const pointer = { x: width / 2, y: height / 2, active: false };
 
+  let selectedLevel = 1;
+  let isPlaying = false;
   let score = 0;
   let wave = 1;
   let integrity = 100;
@@ -84,6 +118,7 @@
       life: 1.4,
     });
     player.cooldown = 0.18;
+    playTone(720, 0.05, 'sine', 0.04);
   }
 
   function spawnBurst(x, y, color, count = 10) {
@@ -105,7 +140,7 @@
 
   function resetGame() {
     score = 0;
-    wave = 1;
+    wave = selectedLevel;
     integrity = 100;
     gameOver = false;
     spawnTimer = 0;
@@ -115,6 +150,34 @@
     hydras.length = 0;
     particles.length = 0;
   }
+
+  // Home screen controls
+  levelBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      levelBtns.forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedLevel = parseInt(btn.dataset.level, 10) || 1;
+      playTone(440, 0.06, 'triangle', 0.05);
+    });
+  });
+
+  instructionsBtn.addEventListener('click', () => {
+    instructionsPanel.classList.toggle('hidden');
+    playTone(520, 0.06, 'sine', 0.05);
+  });
+
+  soundBtn.addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    soundBtn.textContent = soundEnabled ? 'Sound: ON' : 'Sound: OFF';
+    if (soundEnabled) playTone(660, 0.08, 'sine', 0.06);
+  });
+
+  startBtn.addEventListener('click', () => {
+    homeScreen.classList.add('hidden');
+    isPlaying = true;
+    resetGame();
+    playTone(587, 0.12, 'triangle', 0.08);
+  });
 
   // Input listeners
   window.addEventListener('keydown', (e) => {
@@ -156,7 +219,7 @@
   });
 
   function update(dt) {
-    if (gameOver) return;
+    if (!isPlaying || gameOver) return;
 
     // Player movement
     let dx = 0;
@@ -425,11 +488,13 @@
     ctx.restore();
 
     // HUD
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = '600 16px system-ui, sans-serif';
-    ctx.fillText(`Score: ${score}`, 20, 32);
-    ctx.fillText(`Wave: ${wave}`, 20, 56);
-    ctx.fillText(`Integrity: ${integrity}%`, 20, 80);
+    if (isPlaying) {
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '600 16px system-ui, sans-serif';
+      ctx.fillText(`Score: ${score}`, 20, 32);
+      ctx.fillText(`Wave: ${wave}`, 20, 56);
+      ctx.fillText(`Integrity: ${integrity}%`, 20, 80);
+    }
 
     if (gameOver) {
       ctx.fillStyle = 'rgba(11, 17, 23, 0.75)';

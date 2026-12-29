@@ -9,6 +9,37 @@
 <body>
   <div id="game-container">
     <canvas id="gameCanvas"></canvas>
+
+    <div id="homeScreen" class="overlay">
+      <div class="panel">
+        <div class="badge">EMERGENCY PROTOCOL</div>
+        <h1 class="game-title">HYDRA AUTOCLAVE</h1>
+        <p class="subtitle">Sterilize the braided delta aqueducts before containment fails.</p>
+
+        <div class="section">
+          <span class="section-label">SELECT SECTOR LEVEL</span>
+          <div class="level-group">
+            <button class="level-btn active" data-level="1">1. Delta</button>
+            <button class="level-btn" data-level="2">2. Steam Core</button>
+            <button class="level-btn" data-level="3">3. Breach</button>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="startBtn" class="btn-primary">START GAME</button>
+          <div class="secondary-actions">
+            <button id="instructionsBtn" class="btn-secondary">Instructions</button>
+            <button id="soundBtn" class="btn-secondary">Sound: ON</button>
+          </div>
+        </div>
+
+        <div id="instructionsPanel" class="instructions hidden">
+          <p><strong>Move:</strong> WASD or Arrow Keys</p>
+          <p><strong>Aim &amp; Fire:</strong> Mouse / Touch or Spacebar</p>
+          <p><strong>Goal:</strong> Destroy Hydra spores. Large spores split once—sterilize them before they breach your unit!</p>
+        </div>
+      </div>
+    </div>
   </div>
   <script src="game.js" defer></script>
 </body>
