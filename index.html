@@ -20,8 +20,10 @@
           <span class="section-label">SELECT SECTOR LEVEL</span>
           <div class="level-group">
             <button class="level-btn active" data-level="1">1. Delta</button>
-            <button class="level-btn" data-level="2">2. Steam Core</button>
-            <button class="level-btn" data-level="3">3. Breach</button>
+            <button class="level-btn" data-level="2" disabled>2. Conduit 🔒</button>
+            <button class="level-btn" data-level="3" disabled>3. Surge 🔒</button>
+            <button class="level-btn" data-level="4" disabled>4. Core 🔒</button>
+            <button class="level-btn" data-level="5" disabled>5. Breach 🔒</button>
           </div>
         </div>
 
@@ -51,6 +53,10 @@
           <div class="stat-pill">
             <span class="stat-label">SECTOR</span>
             <span id="hudWave" class="stat-value">1</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">OBJECTIVE</span>
+            <span id="hudObjective" class="stat-value">0 / 10</span>
           </div>
           <div class="stat-pill integrity-pill">
             <span class="stat-label">INTEGRITY</span>

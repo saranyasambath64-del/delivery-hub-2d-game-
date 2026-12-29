@@ -28,6 +28,7 @@
   const hud = document.getElementById('hud');
   const hudScore = document.getElementById('hudScore');
   const hudWave = document.getElementById('hudWave');
+  const hudObjective = document.getElementById('hudObjective');
   const hudIntegrityBar = document.getElementById('hudIntegrityBar');
   const hudIntegrityText = document.getElementById('hudIntegrityText');
   const hudSoundBtn = document.getElementById('hudSoundBtn');
@@ -59,18 +60,46 @@
     osc.stop(audioCtx.currentTime + duration);
   }
 
+  // Level definitions with progressive difficulty & unique objectives
+  const LEVELS = [
+    { id: 1, name: '1. Delta', type: 'kills', target: 10, spawnRate: 1.7, speed: 55 },
+    { id: 2, name: '2. Conduit', type: 'score', target: 250, spawnRate: 1.35, speed: 70 },
+    { id: 3, name: '3. Surge', type: 'time', target: 30, spawnRate: 1.05, speed: 85 },
+    { id: 4, name: '4. Core', type: 'kills', target: 25, spawnRate: 0.8, speed: 100 },
+    { id: 5, name: '5. Breach', type: 'score', target: 600, spawnRate: 0.6, speed: 115 },
+  ];
+
   // Game state
   const keys = new Set();
   const pointer = { x: width / 2, y: height / 2, active: false };
 
+  let unlockedLevel = parseInt(localStorage.getItem('hydraAutoclaveUnlocked') || '1', 10);
   let selectedLevel = 1;
   let isPlaying = false;
   let score = 0;
-  let wave = 1;
+  let kills = 0;
+  let elapsedTime = 0;
   let integrity = 100;
   let gameOver = false;
+  let levelComplete = false;
   let lastTime = 0;
   let spawnTimer = 0;
+
+  function refreshLevelButtons() {
+    levelBtns.forEach((btn) => {
+      const lvl = parseInt(btn.dataset.level, 10);
+      const cfg = LEVELS[lvl - 1];
+      if (lvl <= unlockedLevel) {
+        btn.disabled = false;
+        btn.textContent = cfg.name;
+      } else {
+        btn.disabled = true;
+        btn.textContent = `${cfg.name} 🔒`;
+      }
+      btn.classList.toggle('active', lvl === selectedLevel);
+    });
+  }
+  refreshLevelButtons();
 
   const player = {
     x: width / 2,
@@ -104,11 +133,12 @@
       y = Math.random() * height;
     }
 
+    const cfg = LEVELS[selectedLevel - 1];
     hydras.push({
       x,
       y,
       radius: 20 + Math.random() * 8,
-      speed: 55 + wave * 8 + Math.random() * 25,
+      speed: cfg.speed + Math.random() * 20,
       hp: 2,
       maxHp: 2,
       generation: 1,
@@ -116,7 +146,7 @@
   }
 
   function firePulse() {
-    if (player.cooldown > 0 || gameOver) return;
+    if (player.cooldown > 0 || gameOver || levelComplete) return;
     const speed = 520;
     pulses.push({
       x: player.x + Math.cos(player.angle) * (player.radius + 6),
@@ -149,9 +179,11 @@
 
   function resetGame() {
     score = 0;
-    wave = selectedLevel;
+    kills = 0;
+    elapsedTime = 0;
     integrity = 100;
     gameOver = false;
+    levelComplete = false;
     spawnTimer = 0;
     player.x = width / 2;
     player.y = height / 2;
@@ -160,9 +192,10 @@
     particles.length = 0;
   }
 
-  // Home screen controls
+  // Home screen & HUD controls
   levelBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (btn.disabled) return;
       levelBtns.forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       selectedLevel = parseInt(btn.dataset.level, 10) || 1;
@@ -191,6 +224,7 @@
     isPlaying = false;
     hud.classList.add('hidden');
     homeScreen.classList.remove('hidden');
+    refreshLevelButtons();
     playTone(440, 0.08, 'sine', 0.05);
   });
 
@@ -215,17 +249,31 @@
 
   fireBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    if (gameOver) resetGame();
-    else firePulse();
+    if (levelComplete) {
+      if (selectedLevel < LEVELS.length) selectedLevel += 1;
+      refreshLevelButtons();
+      resetGame();
+    } else if (gameOver) {
+      resetGame();
+    } else {
+      firePulse();
+    }
   });
 
-  // Input listeners
+  // Keyboard & canvas pointer listeners
   window.addEventListener('keydown', (e) => {
     keys.add(e.code);
     if (e.code === 'Space') {
       e.preventDefault();
-      if (gameOver) resetGame();
-      else firePulse();
+      if (levelComplete) {
+        if (selectedLevel < LEVELS.length) selectedLevel += 1;
+        refreshLevelButtons();
+        resetGame();
+      } else if (gameOver) {
+        resetGame();
+      } else {
+        firePulse();
+      }
     }
     if (e.code === 'KeyR' && gameOver) {
       resetGame();
@@ -247,7 +295,11 @@
     pointer.x = e.clientX - rect.left;
     pointer.y = e.clientY - rect.top;
     pointer.active = true;
-    if (gameOver) {
+    if (levelComplete) {
+      if (selectedLevel < LEVELS.length) selectedLevel += 1;
+      refreshLevelButtons();
+      resetGame();
+    } else if (gameOver) {
       resetGame();
     } else {
       firePulse();
@@ -259,7 +311,10 @@
   });
 
   function update(dt) {
-    if (!isPlaying || gameOver) return;
+    if (!isPlaying || gameOver || levelComplete) return;
+
+    elapsedTime += dt;
+    const cfg = LEVELS[selectedLevel - 1];
 
     // Player movement
     let dx = 0;
@@ -286,7 +341,7 @@
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnHydra();
-      spawnTimer = Math.max(0.45, 1.8 - wave * 0.12);
+      spawnTimer = cfg.spawnRate;
     }
 
     // Update pulses
@@ -327,9 +382,9 @@
           h.hp -= 1;
           spawnBurst(p.x, p.y, '#5ce1e6', 6);
           if (h.hp <= 0) {
+            kills += 1;
             score += 10 * h.generation;
             spawnBurst(h.x, h.y, '#7dffb3', 12);
-            // Hydra splits once if generation === 1
             if (h.generation === 1) {
               for (let s = 0; s < 2; s++) {
                 hydras.push({
@@ -344,7 +399,6 @@
               }
             }
             hydras.splice(i, 1);
-            wave = 1 + Math.floor(score / 150);
             break;
           }
         }
@@ -359,10 +413,25 @@
       pt.life -= dt;
       if (pt.life <= 0) particles.splice(i, 1);
     }
+
+    // Check level objective completion
+    const done =
+      (cfg.type === 'kills' && kills >= cfg.target) ||
+      (cfg.type === 'score' && score >= cfg.target) ||
+      (cfg.type === 'time' && elapsedTime >= cfg.target);
+
+    if (done) {
+      levelComplete = true;
+      if (selectedLevel >= unlockedLevel && unlockedLevel < LEVELS.length) {
+        unlockedLevel = selectedLevel + 1;
+        localStorage.setItem('hydraAutoclaveUnlocked', String(unlockedLevel));
+        refreshLevelButtons();
+      }
+      playTone(880, 0.2, 'triangle', 0.1);
+    }
   }
 
   function drawEnvironment(time) {
-    // Deep industrial slate background
     const bgGrad = ctx.createRadialGradient(
       width * 0.5,
       height * 0.5,
@@ -376,7 +445,6 @@
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
 
-    // Subtle industrial floor plating grid
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)';
     ctx.lineWidth = 1;
     const gridSize = 56;
@@ -393,10 +461,9 @@
       ctx.stroke();
     }
 
-    // Braided Delta Aqueducts (flowing across the chamber)
+    // Braided Delta Aqueducts
     ctx.save();
-    const numChannels = 3;
-    for (let c = 0; c < numChannels; c++) {
+    for (let c = 0; c < 3; c++) {
       const baseY = height * (0.28 + c * 0.22);
       ctx.beginPath();
       for (let x = 0; x <= width; x += 24) {
@@ -406,20 +473,18 @@
         if (x === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
-      // Outer aqueduct glow
       ctx.strokeStyle = c % 2 === 0 ? 'rgba(0, 245, 212, 0.14)' : 'rgba(58, 134, 255, 0.14)';
       ctx.lineWidth = 18;
       ctx.lineCap = 'round';
       ctx.stroke();
 
-      // Inner flowing water core
       ctx.strokeStyle = c % 2 === 0 ? 'rgba(0, 245, 212, 0.45)' : 'rgba(56, 189, 248, 0.45)';
       ctx.lineWidth = 5;
       ctx.stroke();
     }
     ctx.restore();
 
-    // Steam Pipes along top and bottom edges
+    // Steam Pipes & Valves
     ctx.save();
     const pipePositions = [22, height - 22];
     for (const py of pipePositions) {
@@ -429,7 +494,6 @@
       ctx.lineWidth = 2;
       ctx.strokeRect(0, py - 8, width, 16);
 
-      // Pipe joints & glowing pressure valves
       for (let vx = 80; vx < width; vx += 180) {
         ctx.fillStyle = '#475569';
         ctx.fillRect(vx - 6, py - 11, 12, 22);
@@ -443,7 +507,7 @@
     }
     ctx.restore();
 
-    // Corner Autoclave & Industrial Machinery Units
+    // Corner Autoclave Machines
     const machines = [
       { x: 54, y: 74, color: '#00f5d4' },
       { x: width - 54, y: 74, color: '#ffbe0b' },
@@ -455,8 +519,6 @@
       const m = machines[i];
       ctx.save();
       ctx.translate(m.x, m.y);
-
-      // Machine housing
       ctx.fillStyle = '#16202e';
       ctx.strokeStyle = '#334155';
       ctx.lineWidth = 2;
@@ -465,7 +527,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // Glowing autoclave core
       const glow = 0.6 + 0.4 * Math.sin(time * 3 + i * 1.5);
       ctx.shadowColor = m.color;
       ctx.shadowBlur = 16 * glow;
@@ -476,7 +537,6 @@
       ctx.restore();
     }
 
-    // Emergency ambient corner vignette
     const emergencyPulse = 0.08 + 0.06 * Math.sin(time * 3.5);
     ctx.fillStyle = `rgba(255, 0, 110, ${emergencyPulse})`;
     ctx.fillRect(0, 0, width, 4);
@@ -486,7 +546,6 @@
   function draw(time) {
     drawEnvironment(time);
 
-    // Particles
     for (const pt of particles) {
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
       ctx.fillStyle = pt.color;
@@ -496,7 +555,6 @@
     }
     ctx.globalAlpha = 1;
 
-    // Pulses
     ctx.fillStyle = '#5ce1e6';
     for (const p of pulses) {
       ctx.beginPath();
@@ -504,7 +562,6 @@
       ctx.fill();
     }
 
-    // Hydras
     for (const h of hydras) {
       ctx.fillStyle = h.generation === 1 ? '#38d399' : '#a7f3d0';
       ctx.beginPath();
@@ -515,7 +572,6 @@
       ctx.stroke();
     }
 
-    // Player (Autoclave Unit)
     ctx.save();
     ctx.translate(player.x, player.y);
     ctx.rotate(player.angle);
@@ -527,10 +583,14 @@
     ctx.fillRect(6, -4, player.radius, 8);
     ctx.restore();
 
-    // Update HTML HUD
     if (isPlaying) {
+      const cfg = LEVELS[selectedLevel - 1];
       hudScore.textContent = score;
-      hudWave.textContent = wave;
+      hudWave.textContent = selectedLevel;
+      if (cfg.type === 'kills') hudObjective.textContent = `Spores: ${kills} / ${cfg.target}`;
+      else if (cfg.type === 'score') hudObjective.textContent = `Score: ${score} / ${cfg.target}`;
+      else hudObjective.textContent = `Survive: ${Math.floor(elapsedTime)}s / ${cfg.target}s`;
+
       hudIntegrityText.textContent = `${integrity}%`;
       hudIntegrityBar.style.width = `${integrity}%`;
       hudIntegrityBar.style.background =
@@ -539,7 +599,22 @@
           : 'linear-gradient(90deg, #ff006e, #ffbe0b)';
     }
 
-    if (gameOver) {
+    if (levelComplete) {
+      ctx.fillStyle = 'rgba(11, 17, 23, 0.78)';
+      ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = '#00f5d4';
+      ctx.textAlign = 'center';
+      ctx.font = '700 34px system-ui, sans-serif';
+      ctx.fillText(`SECTOR ${selectedLevel} STERILIZED`, width / 2, height / 2 - 20);
+      ctx.font = '500 18px system-ui, sans-serif';
+      ctx.fillStyle = '#cbd5e1';
+      const nextMsg =
+        selectedLevel < LEVELS.length
+          ? 'Click or Press Space for Next Sector'
+          : 'All Sectors Cleared! Click or Press Space to Replay';
+      ctx.fillText(nextMsg, width / 2, height / 2 + 20);
+      ctx.textAlign = 'left';
+    } else if (gameOver) {
       ctx.fillStyle = 'rgba(11, 17, 23, 0.75)';
       ctx.fillRect(0, 0, width, height);
       ctx.fillStyle = '#f8fafc';

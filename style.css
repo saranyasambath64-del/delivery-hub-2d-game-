@@ -103,7 +103,7 @@ body {
 
 .level-group {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
   gap: 8px;
 }
 
@@ -129,6 +129,12 @@ body {
   border-color: #00f5d4;
   color: #00f5d4;
   box-shadow: 0 0 12px rgba(0, 245, 212, 0.25);
+}
+
+.level-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  border-color: #1e293b;
 }
 
 .actions {
