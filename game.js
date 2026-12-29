@@ -551,14 +551,22 @@
       if (pt.life <= 0) particles.splice(i, 1);
     }
 
-    // Level 3 & 5: Changing Color-Coded Barriers hazard
+    // Level 3 & 5: Animated 3-State Color-Coded Barriers (0=Cyan Safe, 1=Amber Warning, 2=Red Hazard)
     if (selectedLevel === 3 || selectedLevel === 5) {
-      const barrierPhase = Math.floor(elapsedTime / 4) % 2; // 0 = Cyan (safe), 1 = Pink (hazard)
-      if (barrierPhase === 1) {
-        const bx1 = width * 0.36;
-        const bx2 = width * 0.64;
-        if (Math.abs(player.x - bx1) < player.radius + 6 || Math.abs(player.x - bx2) < player.radius + 6) {
-          integrity = Math.max(0, integrity - 18 * dt);
+      const barrierPhase = Math.floor(elapsedTime / 3) % 3;
+      const bx1 = width * 0.36;
+      const bx2 = width * 0.64;
+      const touching =
+        Math.abs(player.x - bx1) < player.radius + 8 || Math.abs(player.x - bx2) < player.radius + 8;
+
+      if (touching) {
+        if (barrierPhase === 1) {
+          // Amber: slows player
+          player.x -= (dx ? (dx / Math.hypot(dx, dy)) * player.speed * 0.45 * dt : 0);
+          player.y -= (dy ? (dy / Math.hypot(dx, dy)) * player.speed * 0.45 * dt : 0);
+        } else if (barrierPhase === 2) {
+          // Red: damages integrity
+          integrity = Math.max(0, integrity - 22 * dt);
           if (integrity <= 0) gameOver = true;
         }
       }
@@ -667,18 +675,34 @@
         ctx.lineTo(cx, height * 0.78);
         ctx.stroke();
       }
-      const barrierPhase = Math.floor(elapsedTime / 4) % 2;
-      ctx.strokeStyle = barrierPhase === 1 ? '#ff006e' : '#00f5d4';
-      ctx.shadowColor = ctx.strokeStyle;
-      ctx.shadowBlur = 14;
-      ctx.lineWidth = 6;
+      const barrierPhase = Math.floor(elapsedTime / 3) % 3;
+      const bColor = barrierPhase === 2 ? '#ff006e' : barrierPhase === 1 ? '#ffbe0b' : '#00f5d4';
+      ctx.strokeStyle = bColor;
+      ctx.shadowColor = bColor;
+      ctx.shadowBlur = barrierPhase === 2 ? 20 : 12;
+      ctx.lineWidth = barrierPhase === 2 ? 8 : 6;
+      ctx.setLineDash([14, 8]);
+      ctx.lineDashOffset = -time * 60;
       for (const bx of [width * 0.36, width * 0.64]) {
         ctx.beginPath();
         ctx.moveTo(bx, 40);
         ctx.lineTo(bx, height - 40);
         ctx.stroke();
       }
+      ctx.setLineDash([]);
       ctx.shadowBlur = 0;
+
+      if (barrierPhase === 1 || barrierPhase === 2) {
+        ctx.fillStyle = bColor;
+        ctx.font = '800 13px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        const warnText =
+          barrierPhase === 2
+            ? '⚠ RED BARRIER ACTIVE: DO NOT CROSS!'
+            : '⚠ AMBER BARRIER: CHARGING (SLOW)';
+        ctx.fillText(warnText, width / 2, 86);
+        ctx.textAlign = 'left';
+      }
     }
 
     // Active Floodgate Locks (Level 4+)
