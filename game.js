@@ -426,6 +426,12 @@
           steamPressureB = Math.max(0, steamPressureB - decay * dt);
         }
       }
+      // Pressure Danger Zone: Overpressure (> 85%) damages integrity
+      if (steamPressure > 85 || (selectedLevel >= 2 && steamPressureB > 85)) {
+        integrity = Math.max(0, integrity - 8 * dt);
+        if (integrity <= 0) gameOver = true;
+      }
+
       const optimalA = steamPressure >= 60 && steamPressure <= 85;
       const optimalB = selectedLevel === 1 || (steamPressureB >= 60 && steamPressureB <= 85);
       const optimal = optimalA && optimalB;
@@ -815,14 +821,14 @@
         const timeLeft = cfg.timeLimit ? ` (${Math.max(0, Math.ceil(cfg.timeLimit - elapsedTime))}s)` : '';
         hudObjective.textContent = `Trays: ${traysSterilized} / ${cfg.target}${timeLeft}`;
         const pVal = Math.round(steamPressure);
-        const optimalA = pVal >= 60 && pVal <= 85;
-        hudPressure.textContent = `${pVal}% ${optimalA ? '(OK)' : '(60-85%)'}`;
-        hudPressure.style.color = optimalA ? '#00f5d4' : '#ffbe0b';
+        const zoneA = pVal > 85 ? 'DANGER!' : pVal >= 60 ? 'SAFE' : 'LOW';
+        hudPressure.textContent = `${pVal}% (${zoneA})`;
+        hudPressure.style.color = pVal > 85 ? '#ff006e' : pVal >= 60 ? '#00f5d4' : '#ffbe0b';
         if (cfg.type === 'trays2' || cfg.type === 'trays3' || cfg.type === 'trays4' || cfg.type === 'trays5') {
           const pValB = Math.round(steamPressureB);
-          const optimalB = pValB >= 60 && pValB <= 85;
-          hudPressureB.textContent = `${pValB}% ${optimalB ? '(OK)' : '(60-85%)'}`;
-          hudPressureB.style.color = optimalB ? '#00f5d4' : '#ffbe0b';
+          const zoneB = pValB > 85 ? 'DANGER!' : pValB >= 60 ? 'SAFE' : 'LOW';
+          hudPressureB.textContent = `${pValB}% (${zoneB})`;
+          hudPressureB.style.color = pValB > 85 ? '#ff006e' : pValB >= 60 ? '#00f5d4' : '#ffbe0b';
         }
       } else if (cfg.type === 'kills') {
         hudObjective.textContent = `Spores: ${kills} / ${cfg.target}`;
