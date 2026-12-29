@@ -124,7 +124,40 @@
   const pulses = [];
   const hydras = [];
   const trays = [];
+  const obstacles = [];
   const particles = [];
+
+  function spawnObstaclesForLevel() {
+    obstacles.length = 0;
+    if (selectedLevel === 1) {
+      obstacles.push(
+        { x: width * 0.3, y: height * 0.35, w: 48, h: 48, type: 'bulkhead', vx: 0 },
+        { x: width * 0.7, y: height * 0.65, w: 48, h: 48, type: 'bulkhead', vx: 0 }
+      );
+    } else if (selectedLevel === 2) {
+      obstacles.push(
+        { x: width * 0.35, y: height * 0.3, w: 44, h: 44, type: 'vent', vx: 0 },
+        { x: width * 0.65, y: height * 0.7, w: 44, h: 44, type: 'vent', vx: 0 }
+      );
+    } else if (selectedLevel === 3) {
+      obstacles.push(
+        { x: width * 0.22, y: height * 0.5, w: 52, h: 52, type: 'bulkhead', vx: 0 },
+        { x: width * 0.5, y: height * 0.25, w: 52, h: 52, type: 'bulkhead', vx: 0 },
+        { x: width * 0.78, y: height * 0.5, w: 52, h: 52, type: 'bulkhead', vx: 0 }
+      );
+    } else if (selectedLevel === 4) {
+      obstacles.push(
+        { x: width * 0.3, y: height * 0.5, w: 54, h: 42, type: 'mover', vx: 90 },
+        { x: width * 0.7, y: height * 0.5, w: 54, h: 42, type: 'mover', vx: -90 }
+      );
+    } else if (selectedLevel === 5) {
+      obstacles.push(
+        { x: width * 0.25, y: height * 0.25, w: 46, h: 46, type: 'vent', vx: 0 },
+        { x: width * 0.75, y: height * 0.75, w: 46, h: 46, type: 'vent', vx: 0 },
+        { x: width * 0.5, y: height * 0.5, w: 56, h: 44, type: 'mover', vx: 120 }
+      );
+    }
+  }
 
   function spawnTray() {
     const pad = 90;
@@ -248,6 +281,7 @@
     pressureBPill.classList.toggle('hidden', !hasValveB);
     valveBBtn.classList.toggle('hidden', !hasValveB);
     updateValveButtons();
+    spawnObstaclesForLevel();
     if (hasValveA) spawnTray();
   }
 
@@ -408,6 +442,31 @@
     player.x = Math.max(player.radius, Math.min(width - player.radius, player.x));
     player.y = Math.max(player.radius, Math.min(height - player.radius, player.y));
     player.angle = Math.atan2(pointer.y - player.y, pointer.x - player.x);
+
+    // Update & collide with level-specific industrial obstacles
+    for (const ob of obstacles) {
+      if (ob.type === 'mover') {
+        ob.x += ob.vx * dt;
+        if (ob.x < 90 || ob.x > width - 90) ob.vx *= -1;
+      }
+      const halfW = ob.w / 2 + player.radius;
+      const halfH = ob.h / 2 + player.radius;
+      const diffX = player.x - ob.x;
+      const diffY = player.y - ob.y;
+      if (Math.abs(diffX) < halfW && Math.abs(diffY) < halfH) {
+        if (ob.type === 'vent') {
+          integrity = Math.max(0, integrity - 12 * dt);
+          if (integrity <= 0) gameOver = true;
+        }
+        const overlapX = halfW - Math.abs(diffX);
+        const overlapY = halfH - Math.abs(diffY);
+        if (overlapX < overlapY) {
+          player.x += diffX > 0 ? overlapX : -overlapX;
+        } else {
+          player.y += diffY > 0 ? overlapY : -overlapY;
+        }
+      }
+    }
 
     if (player.cooldown > 0) player.cooldown -= dt;
     if (pointer.active || keys.has('Space')) firePulse();
@@ -805,6 +864,26 @@
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Draw Industrial Obstacles
+    for (const ob of obstacles) {
+      ctx.save();
+      ctx.translate(ob.x, ob.y);
+      ctx.fillStyle = ob.type === 'vent' ? '#2a1822' : ob.type === 'mover' ? '#1e293b' : '#16202e';
+      ctx.strokeStyle = ob.type === 'vent' ? '#ff006e' : ob.type === 'mover' ? '#ffbe0b' : '#475569';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-ob.w / 2, -ob.h / 2, ob.w, ob.h, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.font = '700 9px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      const tag = ob.type === 'vent' ? 'VENT' : ob.type === 'mover' ? 'CARGO' : 'SILT';
+      ctx.fillText(tag, 0, 3);
+      ctx.restore();
     }
 
     // Draw Sealed Trays with Sterilization Progress & Completion Status
