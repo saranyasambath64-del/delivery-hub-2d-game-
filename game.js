@@ -87,6 +87,8 @@
   let traysSterilized = 0;
   let steamPressure = 50;
   let steamPressureB = 50;
+  let valveAActive = false;
+  let valveBActive = false;
   let elapsedTime = 0;
   let integrity = 100;
   let gameOver = false;
@@ -135,17 +137,23 @@
     });
   }
 
+  function updateValveButtons() {
+    valveBtn.textContent = `VALVE A [E]: ${valveAActive ? 'ON' : 'OFF'}`;
+    valveBtn.classList.toggle('is-active', valveAActive);
+    valveBBtn.textContent = `VALVE B [Q]: ${valveBActive ? 'ON' : 'OFF'}`;
+    valveBBtn.classList.toggle('is-active', valveBActive);
+  }
+
   function operateValve(which = 'A') {
     if (!isPlaying || selectedLevel > 5 || gameOver || levelComplete) return;
     if (which === 'A') {
-      steamPressure = Math.min(100, steamPressure + 18);
-      if (steamPressure > 92) steamPressure = 45;
-      playTone(320 + steamPressure * 3, 0.08, 'triangle', 0.06);
+      valveAActive = !valveAActive;
+      playTone(valveAActive ? 520 : 280, 0.08, 'triangle', 0.06);
     } else if (selectedLevel >= 2) {
-      steamPressureB = Math.min(100, steamPressureB + 18);
-      if (steamPressureB > 92) steamPressureB = 45;
-      playTone(280 + steamPressureB * 3, 0.08, 'triangle', 0.06);
+      valveBActive = !valveBActive;
+      playTone(valveBActive ? 480 : 240, 0.08, 'triangle', 0.06);
     }
+    updateValveButtons();
   }
 
   function spawnHydra() {
@@ -217,6 +225,8 @@
     traysSterilized = 0;
     steamPressure = 50;
     steamPressureB = 50;
+    valveAActive = false;
+    valveBActive = false;
     elapsedTime = 0;
     integrity = 100;
     gameOver = false;
@@ -235,6 +245,7 @@
     valveBtn.classList.toggle('hidden', !hasValveA);
     pressureBPill.classList.toggle('hidden', !hasValveB);
     valveBBtn.classList.toggle('hidden', !hasValveB);
+    updateValveButtons();
     if (hasValveA) spawnTray();
   }
 
@@ -399,13 +410,21 @@
     if (player.cooldown > 0) player.cooldown -= dt;
     if (pointer.active || keys.has('Space')) firePulse();
 
-    // Level 1-5: Steam Pressure decay & Sealed Trays
+    // Level 1-5: Steam Pressure (Active = pressurize, Deactivated = decay) & Sealed Trays
     if (selectedLevel >= 1 && selectedLevel <= 5) {
       const decay =
         selectedLevel === 5 ? 12.0 : selectedLevel === 4 ? 10.5 : selectedLevel === 3 ? 9.0 : selectedLevel === 2 ? 7.5 : 5.5;
-      steamPressure = Math.max(0, steamPressure - decay * dt);
+      if (valveAActive) {
+        steamPressure = Math.min(100, steamPressure + 14 * dt);
+      } else {
+        steamPressure = Math.max(0, steamPressure - decay * dt);
+      }
       if (selectedLevel >= 2) {
-        steamPressureB = Math.max(0, steamPressureB - decay * dt);
+        if (valveBActive) {
+          steamPressureB = Math.min(100, steamPressureB + 14 * dt);
+        } else {
+          steamPressureB = Math.max(0, steamPressureB - decay * dt);
+        }
       }
       const optimalA = steamPressure >= 60 && steamPressure <= 85;
       const optimalB = selectedLevel === 1 || (steamPressureB >= 60 && steamPressureB <= 85);
@@ -669,10 +688,14 @@
         ctx.fillStyle = '#475569';
         ctx.fillRect(vx - 6, py - 11, 12, 22);
 
+        const isTop = py < height / 2;
+        const active = isTop ? valveAActive : valveBActive;
         const pulse = 0.5 + 0.5 * Math.sin(time * 4 + vx);
-        ctx.fillStyle = `rgba(255, 190, 11, ${0.4 + pulse * 0.6})`;
+        ctx.fillStyle = active
+          ? `rgba(0, 245, 212, ${0.55 + pulse * 0.45})`
+          : `rgba(255, 190, 11, ${0.25 + pulse * 0.35})`;
         ctx.beginPath();
-        ctx.arc(vx, py, 4, 0, Math.PI * 2);
+        ctx.arc(vx, py, active ? 5.5 : 4, 0, Math.PI * 2);
         ctx.fill();
       }
     }

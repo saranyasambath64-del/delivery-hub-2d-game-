@@ -380,3 +380,8 @@ body {
 .valve-btn:active {
   transform: scale(0.96);
 }
+
+.valve-btn.is-active {
+  background: linear-gradient(135deg, #00f5d4, #38bdf8);
+  box-shadow: 0 0 20px rgba(0, 245, 212, 0.55);
+}
