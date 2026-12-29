@@ -1,0 +1,353 @@
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+
+  function resizeCanvas() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // Game state
+  const keys = new Set();
+  const pointer = { x: width / 2, y: height / 2, active: false };
+
+  let score = 0;
+  let wave = 1;
+  let integrity = 100;
+  let gameOver = false;
+  let lastTime = 0;
+  let spawnTimer = 0;
+
+  const player = {
+    x: width / 2,
+    y: height / 2,
+    radius: 18,
+    speed: 280,
+    angle: 0,
+    cooldown: 0,
+  };
+
+  const pulses = [];
+  const hydras = [];
+  const particles = [];
+
+  function spawnHydra() {
+    const edge = Math.floor(Math.random() * 4);
+    let x = 0;
+    let y = 0;
+    const margin = 30;
+    if (edge === 0) {
+      x = Math.random() * width;
+      y = -margin;
+    } else if (edge === 1) {
+      x = width + margin;
+      y = Math.random() * height;
+    } else if (edge === 2) {
+      x = Math.random() * width;
+      y = height + margin;
+    } else {
+      x = -margin;
+      y = Math.random() * height;
+    }
+
+    hydras.push({
+      x,
+      y,
+      radius: 20 + Math.random() * 8,
+      speed: 55 + wave * 8 + Math.random() * 25,
+      hp: 2,
+      maxHp: 2,
+      generation: 1,
+    });
+  }
+
+  function firePulse() {
+    if (player.cooldown > 0 || gameOver) return;
+    const speed = 520;
+    pulses.push({
+      x: player.x + Math.cos(player.angle) * (player.radius + 6),
+      y: player.y + Math.sin(player.angle) * (player.radius + 6),
+      vx: Math.cos(player.angle) * speed,
+      vy: Math.sin(player.angle) * speed,
+      radius: 6,
+      life: 1.4,
+    });
+    player.cooldown = 0.18;
+  }
+
+  function spawnBurst(x, y, color, count = 10) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 40 + Math.random() * 140;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        radius: 2 + Math.random() * 3,
+        life: 0.4 + Math.random() * 0.3,
+        maxLife: 0.7,
+        color,
+      });
+    }
+  }
+
+  function resetGame() {
+    score = 0;
+    wave = 1;
+    integrity = 100;
+    gameOver = false;
+    spawnTimer = 0;
+    player.x = width / 2;
+    player.y = height / 2;
+    pulses.length = 0;
+    hydras.length = 0;
+    particles.length = 0;
+  }
+
+  // Input listeners
+  window.addEventListener('keydown', (e) => {
+    keys.add(e.code);
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (gameOver) resetGame();
+      else firePulse();
+    }
+    if (e.code === 'KeyR' && gameOver) {
+      resetGame();
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    keys.delete(e.code);
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    pointer.x = e.clientX - rect.left;
+    pointer.y = e.clientY - rect.top;
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    pointer.x = e.clientX - rect.left;
+    pointer.y = e.clientY - rect.top;
+    pointer.active = true;
+    if (gameOver) {
+      resetGame();
+    } else {
+      firePulse();
+    }
+  });
+
+  window.addEventListener('pointerup', () => {
+    pointer.active = false;
+  });
+
+  function update(dt) {
+    if (gameOver) return;
+
+    // Player movement
+    let dx = 0;
+    let dy = 0;
+    if (keys.has('KeyW') || keys.has('ArrowUp')) dy -= 1;
+    if (keys.has('KeyS') || keys.has('ArrowDown')) dy += 1;
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) dx -= 1;
+    if (keys.has('KeyD') || keys.has('ArrowRight')) dx += 1;
+
+    if (dx !== 0 || dy !== 0) {
+      const len = Math.hypot(dx, dy);
+      player.x += (dx / len) * player.speed * dt;
+      player.y += (dy / len) * player.speed * dt;
+    }
+
+    player.x = Math.max(player.radius, Math.min(width - player.radius, player.x));
+    player.y = Math.max(player.radius, Math.min(height - player.radius, player.y));
+    player.angle = Math.atan2(pointer.y - player.y, pointer.x - player.x);
+
+    if (player.cooldown > 0) player.cooldown -= dt;
+    if (pointer.active || keys.has('Space')) firePulse();
+
+    // Spawn hydras
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnHydra();
+      spawnTimer = Math.max(0.45, 1.8 - wave * 0.12);
+    }
+
+    // Update pulses
+    for (let i = pulses.length - 1; i >= 0; i--) {
+      const p = pulses[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0 || p.x < -20 || p.x > width + 20 || p.y < -20 || p.y > height + 20) {
+        pulses.splice(i, 1);
+      }
+    }
+
+    // Update hydras
+    for (let i = hydras.length - 1; i >= 0; i--) {
+      const h = hydras[i];
+      const ang = Math.atan2(player.y - h.y, player.x - h.x);
+      h.x += Math.cos(ang) * h.speed * dt;
+      h.y += Math.sin(ang) * h.speed * dt;
+
+      // Check collision with player
+      if (Math.hypot(player.x - h.x, player.y - h.y) < player.radius + h.radius) {
+        integrity -= 20;
+        spawnBurst(h.x, h.y, '#ff5c5c', 14);
+        hydras.splice(i, 1);
+        if (integrity <= 0) {
+          integrity = 0;
+          gameOver = true;
+        }
+        continue;
+      }
+
+      // Check collision with pulses
+      for (let j = pulses.length - 1; j >= 0; j--) {
+        const p = pulses[j];
+        if (Math.hypot(p.x - h.x, p.y - h.y) < p.radius + h.radius) {
+          pulses.splice(j, 1);
+          h.hp -= 1;
+          spawnBurst(p.x, p.y, '#5ce1e6', 6);
+          if (h.hp <= 0) {
+            score += 10 * h.generation;
+            spawnBurst(h.x, h.y, '#7dffb3', 12);
+            // Hydra splits once if generation === 1
+            if (h.generation === 1) {
+              for (let s = 0; s < 2; s++) {
+                hydras.push({
+                  x: h.x + (Math.random() - 0.5) * 20,
+                  y: h.y + (Math.random() - 0.5) * 20,
+                  radius: 12,
+                  speed: h.speed * 1.25,
+                  hp: 1,
+                  maxHp: 1,
+                  generation: 2,
+                });
+              }
+            }
+            hydras.splice(i, 1);
+            wave = 1 + Math.floor(score / 150);
+            break;
+          }
+        }
+      }
+    }
+
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+  }
+
+  function draw() {
+    ctx.fillStyle = '#0b1117';
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle autoclave grid
+    ctx.strokeStyle = 'rgba(92, 225, 230, 0.06)';
+    ctx.lineWidth = 1;
+    const gridSize = 48;
+    for (let x = 0; x < width; x += gridSize) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+      ctx.stroke();
+    }
+    for (let y = 0; y < height; y += gridSize) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+
+    // Particles
+    for (const pt of particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Pulses
+    ctx.fillStyle = '#5ce1e6';
+    for (const p of pulses) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Hydras
+    for (const h of hydras) {
+      ctx.fillStyle = h.generation === 1 ? '#38d399' : '#a7f3d0';
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, h.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#064e3b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Player (Autoclave Unit)
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.rotate(player.angle);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#5ce1e6';
+    ctx.fillRect(6, -4, player.radius, 8);
+    ctx.restore();
+
+    // HUD
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '600 16px system-ui, sans-serif';
+    ctx.fillText(`Score: ${score}`, 20, 32);
+    ctx.fillText(`Wave: ${wave}`, 20, 56);
+    ctx.fillText(`Integrity: ${integrity}%`, 20, 80);
+
+    if (gameOver) {
+      ctx.fillStyle = 'rgba(11, 17, 23, 0.75)';
+      ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.font = '700 36px system-ui, sans-serif';
+      ctx.fillText('AUTOCLAVE BREACHED', width / 2, height / 2 - 20);
+      ctx.font = '500 18px system-ui, sans-serif';
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText(`Final Score: ${score}  •  Press Space or Click to Restart`, width / 2, height / 2 + 20);
+      ctx.textAlign = 'left';
+    }
+  }
+
+  function loop(timestamp) {
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.05) || 0;
+    lastTime = timestamp;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  requestAnimationFrame(loop);
+})();
