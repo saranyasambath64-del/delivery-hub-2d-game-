@@ -40,6 +40,44 @@
         </div>
       </div>
     </div>
+
+    <div id="hud" class="hud hidden">
+      <div class="hud-top">
+        <div class="hud-stats">
+          <div class="stat-pill">
+            <span class="stat-label">SCORE</span>
+            <span id="hudScore" class="stat-value">0</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">SECTOR</span>
+            <span id="hudWave" class="stat-value">1</span>
+          </div>
+          <div class="stat-pill integrity-pill">
+            <span class="stat-label">INTEGRITY</span>
+            <div class="integrity-bar-wrap">
+              <div id="hudIntegrityBar" class="integrity-bar"></div>
+            </div>
+            <span id="hudIntegrityText" class="stat-value">100%</span>
+          </div>
+        </div>
+        <div class="hud-actions">
+          <button id="hudSoundBtn" class="hud-btn">Sound: ON</button>
+          <button id="homeBtn" class="hud-btn">Menu</button>
+        </div>
+      </div>
+
+      <div class="hud-controls">
+        <div class="dpad">
+          <button class="ctrl-btn dpad-up" data-key="KeyW" aria-label="Up">▲</button>
+          <div class="dpad-mid">
+            <button class="ctrl-btn" data-key="KeyA" aria-label="Left">◀</button>
+            <button class="ctrl-btn" data-key="KeyS" aria-label="Down">▼</button>
+            <button class="ctrl-btn" data-key="KeyD" aria-label="Right">▶</button>
+          </div>
+        </div>
+        <button id="fireBtn" class="fire-btn">FIRE PULSE</button>
+      </div>
+    </div>
   </div>
   <script src="game.js" defer></script>
 </body>

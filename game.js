@@ -25,6 +25,15 @@
   const instructionsPanel = document.getElementById('instructionsPanel');
   const soundBtn = document.getElementById('soundBtn');
   const levelBtns = document.querySelectorAll('.level-btn');
+  const hud = document.getElementById('hud');
+  const hudScore = document.getElementById('hudScore');
+  const hudWave = document.getElementById('hudWave');
+  const hudIntegrityBar = document.getElementById('hudIntegrityBar');
+  const hudIntegrityText = document.getElementById('hudIntegrityText');
+  const hudSoundBtn = document.getElementById('hudSoundBtn');
+  const homeBtn = document.getElementById('homeBtn');
+  const ctrlBtns = document.querySelectorAll('.ctrl-btn');
+  const fireBtn = document.getElementById('fireBtn');
 
   // Sound synthesis (Web Audio API)
   let soundEnabled = true;
@@ -168,15 +177,46 @@
 
   soundBtn.addEventListener('click', () => {
     soundEnabled = !soundEnabled;
-    soundBtn.textContent = soundEnabled ? 'Sound: ON' : 'Sound: OFF';
+    const label = soundEnabled ? 'Sound: ON' : 'Sound: OFF';
+    soundBtn.textContent = label;
+    hudSoundBtn.textContent = label;
     if (soundEnabled) playTone(660, 0.08, 'sine', 0.06);
+  });
+
+  hudSoundBtn.addEventListener('click', () => {
+    soundBtn.click();
+  });
+
+  homeBtn.addEventListener('click', () => {
+    isPlaying = false;
+    hud.classList.add('hidden');
+    homeScreen.classList.remove('hidden');
+    playTone(440, 0.08, 'sine', 0.05);
   });
 
   startBtn.addEventListener('click', () => {
     homeScreen.classList.add('hidden');
+    hud.classList.remove('hidden');
     isPlaying = true;
     resetGame();
     playTone(587, 0.12, 'triangle', 0.08);
+  });
+
+  // On-screen directional & fire controls
+  ctrlBtns.forEach((btn) => {
+    const code = btn.dataset.key;
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      keys.add(code);
+    });
+    btn.addEventListener('pointerup', () => keys.delete(code));
+    btn.addEventListener('pointerleave', () => keys.delete(code));
+  });
+
+  fireBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (gameOver) resetGame();
+    else firePulse();
   });
 
   // Input listeners
@@ -487,13 +527,16 @@
     ctx.fillRect(6, -4, player.radius, 8);
     ctx.restore();
 
-    // HUD
+    // Update HTML HUD
     if (isPlaying) {
-      ctx.fillStyle = '#e2e8f0';
-      ctx.font = '600 16px system-ui, sans-serif';
-      ctx.fillText(`Score: ${score}`, 20, 32);
-      ctx.fillText(`Wave: ${wave}`, 20, 56);
-      ctx.fillText(`Integrity: ${integrity}%`, 20, 80);
+      hudScore.textContent = score;
+      hudWave.textContent = wave;
+      hudIntegrityText.textContent = `${integrity}%`;
+      hudIntegrityBar.style.width = `${integrity}%`;
+      hudIntegrityBar.style.background =
+        integrity > 40
+          ? 'linear-gradient(90deg, #00f5d4, #38bdf8)'
+          : 'linear-gradient(90deg, #ff006e, #ffbe0b)';
     }
 
     if (gameOver) {
