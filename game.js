@@ -67,6 +67,28 @@
     osc.stop(audioCtx.currentTime + duration);
   }
 
+  let musicInterval = null;
+  let musicStep = 0;
+
+  function startMusic() {
+    if (musicInterval || !soundEnabled) return;
+    const bassNotes = [55, 55, 65.4, 55, 73.4, 55, 61.7, 51.9];
+    musicInterval = setInterval(() => {
+      if (!soundEnabled || !isPlaying || gameOver || levelComplete) return;
+      const freq = bassNotes[musicStep % bassNotes.length];
+      playTone(freq, 0.18, 'sawtooth', 0.035);
+      if (musicStep % 2 === 0) playTone(110, 0.05, 'square', 0.015);
+      musicStep += 1;
+    }, 220);
+  }
+
+  function stopMusic() {
+    if (musicInterval) {
+      clearInterval(musicInterval);
+      musicInterval = null;
+    }
+  }
+
   // Level definitions with progressive difficulty, time limits & unique objectives
   const LEVELS = [
     { id: 1, name: '1. Training', type: 'trays', target: 5, timeLimit: 75, spawnRate: 2.2, speed: 0 },
@@ -185,9 +207,11 @@
     if (which === 'A') {
       valveAActive = !valveAActive;
       playTone(valveAActive ? 520 : 280, 0.08, 'triangle', 0.06);
+      spawnBurst(width * 0.5, 22, valveAActive ? '#00f5d4' : '#94a3b8', 10);
     } else if (selectedLevel >= 2) {
       valveBActive = !valveBActive;
       playTone(valveBActive ? 480 : 240, 0.08, 'triangle', 0.06);
+      spawnBurst(width * 0.5, height - 22, valveBActive ? '#00f5d4' : '#94a3b8', 10);
     }
     updateValveButtons();
   }
@@ -307,7 +331,12 @@
     const label = soundEnabled ? 'Sound: ON' : 'Sound: OFF';
     soundBtn.textContent = label;
     hudSoundBtn.textContent = label;
-    if (soundEnabled) playTone(660, 0.08, 'sine', 0.06);
+    if (soundEnabled) {
+      playTone(660, 0.08, 'sine', 0.06);
+      if (isPlaying) startMusic();
+    } else {
+      stopMusic();
+    }
   });
 
   hudSoundBtn.addEventListener('click', () => {
@@ -316,6 +345,7 @@
 
   homeBtn.addEventListener('click', () => {
     isPlaying = false;
+    stopMusic();
     hud.classList.add('hidden');
     homeScreen.classList.remove('hidden');
     refreshLevelButtons();
@@ -327,6 +357,7 @@
     hud.classList.remove('hidden');
     isPlaying = true;
     resetGame();
+    startMusic();
     playTone(587, 0.12, 'triangle', 0.08);
   });
 
@@ -491,7 +522,34 @@
       // Pressure Danger Zone: Overpressure (> 85%) damages integrity
       if (steamPressure > 85 || (selectedLevel >= 2 && steamPressureB > 85)) {
         integrity = Math.max(0, integrity - 8 * dt);
+        if (Math.random() < 0.08) playTone(920, 0.07, 'square', 0.04);
         if (integrity <= 0) gameOver = true;
+      }
+
+      // Continuous steam animations from active valves
+      if (valveAActive && Math.random() < 0.35) {
+        particles.push({
+          x: 80 + Math.random() * Math.max(100, width - 160),
+          y: 26,
+          vx: (Math.random() - 0.5) * 20,
+          vy: 25 + Math.random() * 35,
+          radius: 3 + Math.random() * 3,
+          life: 0.5,
+          maxLife: 0.5,
+          color: 'rgba(226, 232, 240, 0.5)',
+        });
+      }
+      if (selectedLevel >= 2 && valveBActive && Math.random() < 0.35) {
+        particles.push({
+          x: 80 + Math.random() * Math.max(100, width - 160),
+          y: height - 26,
+          vx: (Math.random() - 0.5) * 20,
+          vy: -(25 + Math.random() * 35),
+          radius: 3 + Math.random() * 3,
+          life: 0.5,
+          maxLife: 0.5,
+          color: 'rgba(226, 232, 240, 0.5)',
+        });
       }
 
       const optimalA = steamPressure >= 60 && steamPressure <= 85;
