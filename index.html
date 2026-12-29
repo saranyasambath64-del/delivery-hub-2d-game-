@@ -98,6 +98,33 @@
         <button id="fireBtn" class="fire-btn">FIRE PULSE</button>
       </div>
     </div>
+
+    <div id="levelCompleteScreen" class="overlay hidden">
+      <div class="panel">
+        <div class="badge">MISSION ACCOMPLISHED</div>
+        <h2 class="game-title">SECTOR STERILIZED</h2>
+        <p id="lcSummary" class="subtitle">Score: 0</p>
+        <div class="actions">
+          <button id="nextLevelBtn" class="btn-primary">NEXT SECTOR</button>
+          <div class="secondary-actions">
+            <button id="lcRestartBtn" class="btn-secondary">Restart Level</button>
+            <button id="lcMenuBtn" class="btn-secondary">Main Menu</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="gameOverScreen" class="overlay hidden">
+      <div class="panel">
+        <div class="badge" style="color:#ff006e;border-color:rgba(255,0,110,0.4);background:rgba(255,0,110,0.12);">CONTAINMENT FAILURE</div>
+        <h2 class="game-title" style="text-shadow:0 0 18px rgba(255,0,110,0.5);">AUTOCLAVE BREACHED</h2>
+        <p id="goSummary" class="subtitle">Final Score: 0</p>
+        <div class="actions">
+          <button id="goRestartBtn" class="btn-primary">RESTART LEVEL</button>
+          <button id="goMenuBtn" class="btn-secondary">Main Menu</button>
+        </div>
+      </div>
+    </div>
   </div>
   <script src="game.js" defer></script>
 </body>

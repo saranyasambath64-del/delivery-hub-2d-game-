@@ -42,6 +42,15 @@
   const valveBBtn = document.getElementById('valveBBtn');
   const valveBtn = document.getElementById('valveBtn');
   const fireBtn = document.getElementById('fireBtn');
+  const levelCompleteScreen = document.getElementById('levelCompleteScreen');
+  const lcSummary = document.getElementById('lcSummary');
+  const nextLevelBtn = document.getElementById('nextLevelBtn');
+  const lcRestartBtn = document.getElementById('lcRestartBtn');
+  const lcMenuBtn = document.getElementById('lcMenuBtn');
+  const gameOverScreen = document.getElementById('gameOverScreen');
+  const goSummary = document.getElementById('goSummary');
+  const goRestartBtn = document.getElementById('goRestartBtn');
+  const goMenuBtn = document.getElementById('goMenuBtn');
 
   // Sound synthesis (Web Audio API)
   let soundEnabled = true;
@@ -291,6 +300,8 @@
     integrity = 100;
     gameOver = false;
     levelComplete = false;
+    levelCompleteScreen.classList.add('hidden');
+    gameOverScreen.classList.add('hidden');
     spawnTimer = 0;
     player.x = width / 2;
     player.y = height / 2;
@@ -360,6 +371,36 @@
     startMusic();
     playTone(587, 0.12, 'triangle', 0.08);
   });
+
+  nextLevelBtn.addEventListener('click', () => {
+    if (selectedLevel < LEVELS.length) selectedLevel += 1;
+    refreshLevelButtons();
+    resetGame();
+    playTone(587, 0.12, 'triangle', 0.08);
+  });
+
+  lcRestartBtn.addEventListener('click', () => {
+    resetGame();
+    playTone(520, 0.1, 'triangle', 0.06);
+  });
+
+  goRestartBtn.addEventListener('click', () => {
+    resetGame();
+    playTone(520, 0.1, 'triangle', 0.06);
+  });
+
+  function returnToMenu() {
+    isPlaying = false;
+    stopMusic();
+    hud.classList.add('hidden');
+    levelCompleteScreen.classList.add('hidden');
+    gameOverScreen.classList.add('hidden');
+    homeScreen.classList.remove('hidden');
+    refreshLevelButtons();
+  }
+
+  lcMenuBtn.addEventListener('click', returnToMenu);
+  goMenuBtn.addEventListener('click', returnToMenu);
 
   // On-screen directional & fire controls
   ctrlBtns.forEach((btn) => {
@@ -1038,31 +1079,12 @@
     }
 
     if (levelComplete) {
-      ctx.fillStyle = 'rgba(11, 17, 23, 0.78)';
-      ctx.fillRect(0, 0, width, height);
-      ctx.fillStyle = '#00f5d4';
-      ctx.textAlign = 'center';
-      ctx.font = '700 34px system-ui, sans-serif';
-      ctx.fillText(`SECTOR ${selectedLevel} STERILIZED`, width / 2, height / 2 - 20);
-      ctx.font = '500 18px system-ui, sans-serif';
-      ctx.fillStyle = '#cbd5e1';
-      const nextMsg =
-        selectedLevel < LEVELS.length
-          ? 'Click or Press Space for Next Sector'
-          : 'All Sectors Cleared! Click or Press Space to Replay';
-      ctx.fillText(nextMsg, width / 2, height / 2 + 20);
-      ctx.textAlign = 'left';
+      levelCompleteScreen.classList.remove('hidden');
+      lcSummary.textContent = `Sector ${selectedLevel} Cleared • Score: ${score}`;
+      nextLevelBtn.textContent = selectedLevel < LEVELS.length ? 'NEXT SECTOR' : 'PLAY SECTOR 5 AGAIN';
     } else if (gameOver) {
-      ctx.fillStyle = 'rgba(11, 17, 23, 0.75)';
-      ctx.fillRect(0, 0, width, height);
-      ctx.fillStyle = '#f8fafc';
-      ctx.textAlign = 'center';
-      ctx.font = '700 36px system-ui, sans-serif';
-      ctx.fillText('AUTOCLAVE BREACHED', width / 2, height / 2 - 20);
-      ctx.font = '500 18px system-ui, sans-serif';
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillText(`Final Score: ${score}  •  Press Space or Click to Restart`, width / 2, height / 2 + 20);
-      ctx.textAlign = 'left';
+      gameOverScreen.classList.remove('hidden');
+      goSummary.textContent = `Sector ${selectedLevel} • Final Score: ${score}`;
     }
   }
 
