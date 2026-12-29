@@ -258,14 +258,25 @@
     }
   }
 
-  function draw() {
-    ctx.fillStyle = '#0b1117';
+  function drawEnvironment(time) {
+    // Deep industrial slate background
+    const bgGrad = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.5,
+      40,
+      width * 0.5,
+      height * 0.5,
+      Math.max(width, height) * 0.75
+    );
+    bgGrad.addColorStop(0, '#121d2b');
+    bgGrad.addColorStop(1, '#070b10');
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
 
-    // Subtle autoclave grid
-    ctx.strokeStyle = 'rgba(92, 225, 230, 0.06)';
+    // Subtle industrial floor plating grid
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)';
     ctx.lineWidth = 1;
-    const gridSize = 48;
+    const gridSize = 56;
     for (let x = 0; x < width; x += gridSize) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
@@ -278,6 +289,99 @@
       ctx.lineTo(width, y);
       ctx.stroke();
     }
+
+    // Braided Delta Aqueducts (flowing across the chamber)
+    ctx.save();
+    const numChannels = 3;
+    for (let c = 0; c < numChannels; c++) {
+      const baseY = height * (0.28 + c * 0.22);
+      ctx.beginPath();
+      for (let x = 0; x <= width; x += 24) {
+        const wave1 = Math.sin(x * 0.008 + time * 1.4 + c * 2.1) * 26;
+        const wave2 = Math.cos(x * 0.015 - time * 0.9 + c * 1.3) * 12;
+        const y = baseY + wave1 + wave2;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      // Outer aqueduct glow
+      ctx.strokeStyle = c % 2 === 0 ? 'rgba(0, 245, 212, 0.14)' : 'rgba(58, 134, 255, 0.14)';
+      ctx.lineWidth = 18;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      // Inner flowing water core
+      ctx.strokeStyle = c % 2 === 0 ? 'rgba(0, 245, 212, 0.45)' : 'rgba(56, 189, 248, 0.45)';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Steam Pipes along top and bottom edges
+    ctx.save();
+    const pipePositions = [22, height - 22];
+    for (const py of pipePositions) {
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, py - 8, width, 16);
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(0, py - 8, width, 16);
+
+      // Pipe joints & glowing pressure valves
+      for (let vx = 80; vx < width; vx += 180) {
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(vx - 6, py - 11, 12, 22);
+
+        const pulse = 0.5 + 0.5 * Math.sin(time * 4 + vx);
+        ctx.fillStyle = `rgba(255, 190, 11, ${0.4 + pulse * 0.6})`;
+        ctx.beginPath();
+        ctx.arc(vx, py, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // Corner Autoclave & Industrial Machinery Units
+    const machines = [
+      { x: 54, y: 74, color: '#00f5d4' },
+      { x: width - 54, y: 74, color: '#ffbe0b' },
+      { x: 54, y: height - 74, color: '#ff006e' },
+      { x: width - 54, y: height - 74, color: '#38bdf8' },
+    ];
+
+    for (let i = 0; i < machines.length; i++) {
+      const m = machines[i];
+      ctx.save();
+      ctx.translate(m.x, m.y);
+
+      // Machine housing
+      ctx.fillStyle = '#16202e';
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-24, -24, 48, 48, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing autoclave core
+      const glow = 0.6 + 0.4 * Math.sin(time * 3 + i * 1.5);
+      ctx.shadowColor = m.color;
+      ctx.shadowBlur = 16 * glow;
+      ctx.fillStyle = m.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Emergency ambient corner vignette
+    const emergencyPulse = 0.08 + 0.06 * Math.sin(time * 3.5);
+    ctx.fillStyle = `rgba(255, 0, 110, ${emergencyPulse})`;
+    ctx.fillRect(0, 0, width, 4);
+    ctx.fillRect(0, height - 4, width, 4);
+  }
+
+  function draw(time) {
+    drawEnvironment(time);
 
     // Particles
     for (const pt of particles) {
@@ -345,7 +449,7 @@
     const dt = Math.min((timestamp - lastTime) / 1000, 0.05) || 0;
     lastTime = timestamp;
     update(dt);
-    draw();
+    draw(timestamp / 1000);
     requestAnimationFrame(loop);
   }
 
