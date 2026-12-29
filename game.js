@@ -29,6 +29,7 @@
   const hudScore = document.getElementById('hudScore');
   const hudWave = document.getElementById('hudWave');
   const hudObjective = document.getElementById('hudObjective');
+  const hudTimer = document.getElementById('hudTimer');
   const pressurePill = document.getElementById('pressurePill');
   const hudPressure = document.getElementById('hudPressure');
   const pressureBPill = document.getElementById('pressureBPill');
@@ -66,13 +67,13 @@
     osc.stop(audioCtx.currentTime + duration);
   }
 
-  // Level definitions with progressive difficulty & unique objectives
+  // Level definitions with progressive difficulty, time limits & unique objectives
   const LEVELS = [
-    { id: 1, name: '1. Training', type: 'trays', target: 5, spawnRate: 2.2, speed: 0 },
-    { id: 2, name: '2. Conduit', type: 'trays2', target: 8, spawnRate: 1.8, speed: 65 },
-    { id: 3, name: '3. Surge', type: 'trays3', target: 10, spawnRate: 1.3, speed: 85 },
-    { id: 4, name: '4. Core', type: 'trays4', target: 12, timeLimit: 45, spawnRate: 1.0, speed: 100 },
-    { id: 5, name: '5. Breach', type: 'trays5', target: 15, timeLimit: 60, spawnRate: 0.75, speed: 115 },
+    { id: 1, name: '1. Training', type: 'trays', target: 5, timeLimit: 75, spawnRate: 2.2, speed: 0 },
+    { id: 2, name: '2. Conduit', type: 'trays2', target: 8, timeLimit: 70, spawnRate: 1.8, speed: 65 },
+    { id: 3, name: '3. Surge', type: 'trays3', target: 10, timeLimit: 65, spawnRate: 1.3, speed: 85 },
+    { id: 4, name: '4. Core', type: 'trays4', target: 12, timeLimit: 55, spawnRate: 1.0, speed: 100 },
+    { id: 5, name: '5. Breach', type: 'trays5', target: 15, timeLimit: 50, spawnRate: 0.75, speed: 115 },
   ];
 
   // Game state
@@ -631,7 +632,7 @@
       }
     }
 
-    // Level 4 & 5: Active Floodgate Locks & Time-Based Challenge
+    // Level 4 & 5: Active Floodgate Locks
     if (selectedLevel === 4 || selectedLevel === 5) {
       const gateClosed = Math.floor(elapsedTime / 3) % 2 === 1;
       if (gateClosed) {
@@ -644,9 +645,11 @@
           player.y = player.y < g2 ? g2 - player.radius - 8 : g2 + player.radius + 8;
         }
       }
-      if (elapsedTime >= cfg.timeLimit && traysSterilized < cfg.target) {
-        gameOver = true;
-      }
+    }
+
+    // Countdown timer check for all levels
+    if (cfg.timeLimit && elapsedTime >= cfg.timeLimit && traysSterilized < cfg.target) {
+      gameOver = true;
     }
 
     // Check level objective completion
@@ -946,8 +949,10 @@
         cfg.type === 'trays4' ||
         cfg.type === 'trays5'
       ) {
-        const timeLeft = cfg.timeLimit ? ` (${Math.max(0, Math.ceil(cfg.timeLimit - elapsedTime))}s)` : '';
-        hudObjective.textContent = `Trays: ${traysSterilized} / ${cfg.target}${timeLeft}`;
+      const remaining = Math.max(0, Math.ceil((cfg.timeLimit || 60) - elapsedTime));
+      hudTimer.textContent = `${remaining}s`;
+      hudTimer.style.color = remaining <= 10 ? '#ff006e' : '#f8fafc';
+      hudObjective.textContent = `Trays: ${traysSterilized} / ${cfg.target}`;
         const pVal = Math.round(steamPressure);
         const zoneA = pVal > 85 ? 'DANGER!' : pVal >= 60 ? 'SAFE' : 'LOW';
         hudPressure.textContent = `${pVal}% (${zoneA})`;
