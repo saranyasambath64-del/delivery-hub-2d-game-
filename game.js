@@ -31,11 +31,14 @@
   const hudObjective = document.getElementById('hudObjective');
   const pressurePill = document.getElementById('pressurePill');
   const hudPressure = document.getElementById('hudPressure');
+  const pressureBPill = document.getElementById('pressureBPill');
+  const hudPressureB = document.getElementById('hudPressureB');
   const hudIntegrityBar = document.getElementById('hudIntegrityBar');
   const hudIntegrityText = document.getElementById('hudIntegrityText');
   const hudSoundBtn = document.getElementById('hudSoundBtn');
   const homeBtn = document.getElementById('homeBtn');
   const ctrlBtns = document.querySelectorAll('.ctrl-btn');
+  const valveBBtn = document.getElementById('valveBBtn');
   const valveBtn = document.getElementById('valveBtn');
   const fireBtn = document.getElementById('fireBtn');
 
@@ -66,7 +69,7 @@
   // Level definitions with progressive difficulty & unique objectives
   const LEVELS = [
     { id: 1, name: '1. Training', type: 'trays', target: 5, spawnRate: 2.2, speed: 0 },
-    { id: 2, name: '2. Conduit', type: 'score', target: 250, spawnRate: 1.35, speed: 70 },
+    { id: 2, name: '2. Conduit', type: 'trays2', target: 8, spawnRate: 1.8, speed: 65 },
     { id: 3, name: '3. Surge', type: 'time', target: 30, spawnRate: 1.05, speed: 85 },
     { id: 4, name: '4. Core', type: 'kills', target: 25, spawnRate: 0.8, speed: 100 },
     { id: 5, name: '5. Breach', type: 'score', target: 600, spawnRate: 0.6, speed: 115 },
@@ -83,6 +86,7 @@
   let kills = 0;
   let traysSterilized = 0;
   let steamPressure = 50;
+  let steamPressureB = 50;
   let elapsedTime = 0;
   let integrity = 100;
   let gameOver = false;
@@ -131,11 +135,17 @@
     });
   }
 
-  function operateValve() {
-    if (!isPlaying || selectedLevel !== 1 || gameOver || levelComplete) return;
-    steamPressure = Math.min(100, steamPressure + 18);
-    if (steamPressure > 92) steamPressure = 45; // Safety vent
-    playTone(320 + steamPressure * 3, 0.08, 'triangle', 0.06);
+  function operateValve(which = 'A') {
+    if (!isPlaying || (selectedLevel !== 1 && selectedLevel !== 2) || gameOver || levelComplete) return;
+    if (which === 'A') {
+      steamPressure = Math.min(100, steamPressure + 18);
+      if (steamPressure > 92) steamPressure = 45;
+      playTone(320 + steamPressure * 3, 0.08, 'triangle', 0.06);
+    } else if (selectedLevel === 2) {
+      steamPressureB = Math.min(100, steamPressureB + 18);
+      if (steamPressureB > 92) steamPressureB = 45;
+      playTone(280 + steamPressureB * 3, 0.08, 'triangle', 0.06);
+    }
   }
 
   function spawnHydra() {
@@ -206,6 +216,7 @@
     kills = 0;
     traysSterilized = 0;
     steamPressure = 50;
+    steamPressureB = 50;
     elapsedTime = 0;
     integrity = 100;
     gameOver = false;
@@ -218,10 +229,13 @@
     trays.length = 0;
     particles.length = 0;
 
-    const isTraining = selectedLevel === 1;
-    pressurePill.classList.toggle('hidden', !isTraining);
-    valveBtn.classList.toggle('hidden', !isTraining);
-    if (isTraining) spawnTray();
+    const hasValveA = selectedLevel === 1 || selectedLevel === 2;
+    const hasValveB = selectedLevel === 2;
+    pressurePill.classList.toggle('hidden', !hasValveA);
+    valveBtn.classList.toggle('hidden', !hasValveA);
+    pressureBPill.classList.toggle('hidden', !hasValveB);
+    valveBBtn.classList.toggle('hidden', !hasValveB);
+    if (hasValveA) spawnTray();
   }
 
   // Home screen & HUD controls
@@ -279,9 +293,14 @@
     btn.addEventListener('pointerleave', () => keys.delete(code));
   });
 
+  valveBBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    operateValve('B');
+  });
+
   valveBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    operateValve();
+    operateValve('A');
   });
 
   fireBtn.addEventListener('pointerdown', (e) => {
@@ -313,7 +332,10 @@
       }
     }
     if (e.code === 'KeyE') {
-      operateValve();
+      operateValve('A');
+    }
+    if (e.code === 'KeyQ') {
+      operateValve('B');
     }
     if (e.code === 'KeyR' && gameOver) {
       resetGame();
@@ -377,10 +399,17 @@
     if (player.cooldown > 0) player.cooldown -= dt;
     if (pointer.active || keys.has('Space')) firePulse();
 
-    // Level 1 Training: Steam Pressure decay & Sealed Trays
-    if (selectedLevel === 1) {
-      steamPressure = Math.max(0, steamPressure - 5.5 * dt);
-      const optimal = steamPressure >= 60 && steamPressure <= 85;
+    // Level 1 & 2: Steam Pressure decay & Sealed Trays
+    if (selectedLevel === 1 || selectedLevel === 2) {
+      const decay = selectedLevel === 2 ? 7.5 : 5.5;
+      steamPressure = Math.max(0, steamPressure - decay * dt);
+      if (selectedLevel === 2) {
+        steamPressureB = Math.max(0, steamPressureB - decay * dt);
+      }
+      const optimalA = steamPressure >= 60 && steamPressure <= 85;
+      const optimalB = selectedLevel === 1 || (steamPressureB >= 60 && steamPressureB <= 85);
+      const optimal = optimalA && optimalB;
+
       for (let i = trays.length - 1; i >= 0; i--) {
         const t = trays[i];
         for (let j = pulses.length - 1; j >= 0; j--) {
@@ -400,8 +429,10 @@
           }
         }
       }
-    } else {
-      // Spawn hydras for Levels 2-5
+    }
+
+    // Spawn hydras for Levels 2-5
+    if (selectedLevel >= 2) {
       spawnTimer -= dt;
       if (spawnTimer <= 0) {
         spawnHydra();
@@ -481,7 +512,7 @@
 
     // Check level objective completion
     const done =
-      (cfg.type === 'trays' && traysSterilized >= cfg.target) ||
+      ((cfg.type === 'trays' || cfg.type === 'trays2') && traysSterilized >= cfg.target) ||
       (cfg.type === 'kills' && kills >= cfg.target) ||
       (cfg.type === 'score' && score >= cfg.target) ||
       (cfg.type === 'time' && elapsedTime >= cfg.target);
@@ -573,13 +604,19 @@
     }
     ctx.restore();
 
-    // Corner Autoclave Machines
+    // Corner & Additional Autoclave Machines
     const machines = [
       { x: 54, y: 74, color: '#00f5d4' },
       { x: width - 54, y: 74, color: '#ffbe0b' },
       { x: 54, y: height - 74, color: '#ff006e' },
       { x: width - 54, y: height - 74, color: '#38bdf8' },
     ];
+    if (selectedLevel >= 2) {
+      machines.push(
+        { x: width * 0.28, y: height * 0.5, color: '#00f5d4' },
+        { x: width * 0.72, y: height * 0.5, color: '#ffbe0b' }
+      );
+    }
 
     for (let i = 0; i < machines.length; i++) {
       const m = machines[i];
@@ -671,12 +708,18 @@
       const cfg = LEVELS[selectedLevel - 1];
       hudScore.textContent = score;
       hudWave.textContent = selectedLevel;
-      if (cfg.type === 'trays') {
+      if (cfg.type === 'trays' || cfg.type === 'trays2') {
         hudObjective.textContent = `Trays: ${traysSterilized} / ${cfg.target}`;
         const pVal = Math.round(steamPressure);
-        const optimal = pVal >= 60 && pVal <= 85;
-        hudPressure.textContent = `${pVal}% ${optimal ? '(OK)' : '(60-85%)'}`;
-        hudPressure.style.color = optimal ? '#00f5d4' : '#ffbe0b';
+        const optimalA = pVal >= 60 && pVal <= 85;
+        hudPressure.textContent = `${pVal}% ${optimalA ? '(OK)' : '(60-85%)'}`;
+        hudPressure.style.color = optimalA ? '#00f5d4' : '#ffbe0b';
+        if (cfg.type === 'trays2') {
+          const pValB = Math.round(steamPressureB);
+          const optimalB = pValB >= 60 && pValB <= 85;
+          hudPressureB.textContent = `${pValB}% ${optimalB ? '(OK)' : '(60-85%)'}`;
+          hudPressureB.style.color = optimalB ? '#00f5d4' : '#ffbe0b';
+        }
       } else if (cfg.type === 'kills') {
         hudObjective.textContent = `Spores: ${kills} / ${cfg.target}`;
       } else if (cfg.type === 'score') {
