@@ -131,9 +131,11 @@
     trays.push({
       x: pad + Math.random() * Math.max(80, width - pad * 2),
       y: pad + Math.random() * Math.max(80, height - pad * 2),
-      w: 46,
-      h: 32,
+      w: 54,
+      h: 36,
+      progress: 0,
       sterilized: false,
+      doneTimer: 0,
     });
   }
 
@@ -438,16 +440,29 @@
 
       for (let i = trays.length - 1; i >= 0; i--) {
         const t = trays[i];
+        if (t.sterilized) {
+          t.doneTimer -= dt;
+          if (t.doneTimer <= 0) {
+            trays.splice(i, 1);
+            if (traysSterilized < cfg.target) spawnTray();
+          }
+          continue;
+        }
         for (let j = pulses.length - 1; j >= 0; j--) {
           const p = pulses[j];
           if (Math.abs(p.x - t.x) < t.w / 2 + p.radius && Math.abs(p.y - t.y) < t.h / 2 + p.radius) {
             pulses.splice(j, 1);
             if (optimal) {
-              traysSterilized += 1;
-              score += 50;
-              spawnBurst(t.x, t.y, '#00f5d4', 14);
-              trays.splice(i, 1);
-              if (traysSterilized < cfg.target) spawnTray();
+              t.progress = Math.min(100, t.progress + 34);
+              spawnBurst(t.x, t.y, '#00f5d4', 8);
+              if (t.progress >= 100) {
+                t.sterilized = true;
+                t.doneTimer = 0.55;
+                traysSterilized += 1;
+                score += 50;
+                spawnBurst(t.x, t.y, '#7dffb3', 16);
+                playTone(780, 0.12, 'triangle', 0.07);
+              }
             } else {
               spawnBurst(t.x, t.y, '#ffbe0b', 6);
             }
@@ -768,21 +783,31 @@
       ctx.fill();
     }
 
-    // Draw Sealed Trays (Level 1 Training)
+    // Draw Sealed Trays with Sterilization Progress & Completion Status
     for (const t of trays) {
       ctx.save();
       ctx.translate(t.x, t.y);
-      ctx.fillStyle = '#1e293b';
-      ctx.strokeStyle = '#ffbe0b';
+      ctx.fillStyle = t.sterilized ? 'rgba(0, 245, 212, 0.18)' : '#1e293b';
+      ctx.strokeStyle = t.sterilized ? '#00f5d4' : '#ffbe0b';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.roundRect(-t.w / 2, -t.h / 2, t.w, t.h, 6);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#ffbe0b';
+
+      // Status text
+      ctx.fillStyle = t.sterilized ? '#00f5d4' : '#ffbe0b';
       ctx.font = '700 10px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('TRAY', 0, 4);
+      const label = t.sterilized ? 'STERILE ✓' : t.progress > 0 ? `${Math.round(t.progress)}%` : 'SEALED';
+      ctx.fillText(label, 0, -1);
+
+      // Progress bar
+      const barW = t.w - 12;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-barW / 2, 6, barW, 5);
+      ctx.fillStyle = t.sterilized ? '#00f5d4' : '#38bdf8';
+      ctx.fillRect(-barW / 2, 6, (barW * t.progress) / 100, 5);
       ctx.restore();
     }
 
