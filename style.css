@@ -356,3 +356,27 @@ body {
 .fire-btn:active {
   transform: scale(0.96);
 }
+
+.valve-btn {
+  pointer-events: auto;
+  padding: 14px 18px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #070b10;
+  background: linear-gradient(135deg, #ffbe0b, #fb923c);
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  box-shadow: 0 0 16px rgba(255, 190, 11, 0.35);
+  touch-action: none;
+}
+
+.valve-btn.hidden,
+.stat-pill.hidden {
+  display: none;
+}
+
+.valve-btn:active {
+  transform: scale(0.96);
+}
